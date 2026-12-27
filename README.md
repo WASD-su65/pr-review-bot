@@ -82,6 +82,9 @@ The workflow is `.github/workflows/pr-review.yml`. It needs a `GEMINI_API_KEY` r
 
 ## Not done yet
 - A larger set of sample diffs to evaluate prompt changes
+- Deployment to a public cloud (planned: Google Cloud Run) and automatic deployment from GitHub Actions after merge
+- `deploy.sh` does not yet warn about uncommitted changes, so an image tag can point to a commit that differs from the code that was built
+- No automatic rollback when the `/health` check fails after a deploy
 
 ## Notes
 - The API key is read from the environment or a local `.env` file, which is not committed.

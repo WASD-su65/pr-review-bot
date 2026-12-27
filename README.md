@@ -9,6 +9,8 @@ Status: work in progress.
 - Output validation (valid JSON, required fields, 1 to 3 notes) with one automatic retry
 - Unit tests that run without calling the real API (`pytest`)
 - HTTP service with FastAPI: `GET /health` and `POST /review`
+- `POST /review` protected by an API key (`X-API-Key` header); `/health` stays open for probes
+- The app listens on `$PORT` when set (default 8000), ready for platforms such as Cloud Run
 - Docker image (the API key is passed at runtime, not baked into the image)
 - Kubernetes manifests (Deployment, Service) tested on a local minikube cluster
 - Kubernetes manifests (Deployment, Service) tested on a local minikube cluster
@@ -23,6 +25,7 @@ python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 echo "GEMINI_API_KEY=your-key" > .env
+echo "REVIEW_API_KEY=$(python -c 'import secrets; print(secrets.token_urlsafe(32))')" >> .env
 python try_call.py samples/diff1.diff
 python -m pytest -q
 ```
@@ -32,6 +35,13 @@ Run the HTTP service:
 uvicorn app:app --port 8000
 curl http://localhost:8000/health
 ```
+
+`POST /review` requires an `X-API-Key` header that matches `REVIEW_API_KEY`. `/health` is open so probes can reach it. If `REVIEW_API_KEY` is not set on the server, `/review` returns 500 instead of running unprotected.
+
+curl -X POST http://localhost:8000/review \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: $REVIEW_API_KEY" \
+  -d '{"diff": "..."}'
 
 Run with Docker:
 ```bash

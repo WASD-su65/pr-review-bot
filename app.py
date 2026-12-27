@@ -1,8 +1,12 @@
-from fastapi import FastAPI, HTTPException
+import os
+import secrets
+from fastapi import Depends, FastAPI, Header, HTTPException
 from google.genai import errors as genai_errors
 from pydantic import BaseModel
 
 from reviewer import ReviewError, summarize_diff
+from typing import Optional
+
 
 MAX_DIFF_CHARS = 100_000
 
@@ -17,8 +21,15 @@ class ReviewRequest(BaseModel):
 def health():
     return {"status": "ok"}
 
+def require_api_key(x_api_key: Optional[str] = Header(default=None)):
+    expected = os.environ.get("REVIEW_API_KEY")
+    if not expected:
+        raise HTTPException(status_code=500, detail="server API key is not configured")
+    if x_api_key is None or not secrets.compare_digest(x_api_key, expected):
+        raise HTTPException(status_code=401, detail="invalid or missing API key")
 
-@app.post("/review")
+
+@app.post("/review", dependencies=[Depends(require_api_key)])
 def review(request: ReviewRequest):
     if not request.diff.strip():
         raise HTTPException(status_code=400, detail="diff is empty")

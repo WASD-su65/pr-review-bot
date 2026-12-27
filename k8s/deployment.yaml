@@ -24,6 +24,11 @@ spec:
                 secretKeyRef:
                   name: gemini-api
                   key: GEMINI_API_KEY
+            - name: REVIEW_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: gemini-api
+                  key: REVIEW_API_KEY
           readinessProbe:
             httpGet:
               path: /health

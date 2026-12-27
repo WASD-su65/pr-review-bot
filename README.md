@@ -11,6 +11,8 @@ Status: work in progress.
 - HTTP service with FastAPI: `GET /health` and `POST /review`
 - Docker image (the API key is passed at runtime, not baked into the image)
 - Kubernetes manifests (Deployment, Service) tested on a local minikube cluster
+- Kubernetes manifests (Deployment, Service) tested on a local minikube cluster
+- `deploy.sh`: one-command deploy to minikube (image tagged with the commit SHA, rollout wait and `/health` check)
 - CI workflow that runs the tests on push and pull request
 - GitHub Actions workflow that runs the reviewer on pull requests and posts the result as a comment
 - GitHub Actions workflow that builds the Docker image and publishes it to GitHub Container Registry on every push to `main` (linux/amd64 only)
@@ -54,6 +56,12 @@ kubectl port-forward service/pr-review-bot 8080:80
 curl http://localhost:8080/health
 ```
 The manifests in `k8s/` define a Deployment (readiness and liveness probes on `/health`, the API key read from a Secret) and a ClusterIP Service. Tested on a local minikube cluster only. `/health` checks that the process is up, not that the Gemini API is reachable.
+
+Or deploy with one command after the cluster and secret are set up:
+```bash
+./deploy.sh
+```
+The script checks that Docker, kubectl and minikube are available, that minikube is running and that the `gemini-api` secret exists. It then builds an image tagged with the current commit SHA, loads it into minikube, applies `k8s/`, points the Deployment at the new image, waits for the rollout and checks `/health`. Tagging each build with the commit SHA makes sure the cluster runs the new code instead of a cached `:local` image.
 
 ## Demo
 On a test pull request with a deliberate bug (`apply_discount` subtracted `percent / 100` instead of a percentage of the price), the bot flagged the wrong formula, the missing input validation and the missing tests.

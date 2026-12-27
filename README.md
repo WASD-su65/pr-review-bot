@@ -13,8 +13,8 @@ Status: work in progress.
 - The app listens on `$PORT` when set (default 8000), ready for platforms such as Cloud Run
 - Docker image (the API key is passed at runtime, not baked into the image)
 - Kubernetes manifests (Deployment, Service) tested on a local minikube cluster
-- Kubernetes manifests (Deployment, Service) tested on a local minikube cluster
 - `deploy.sh`: one-command deploy to minikube (image tagged with the commit SHA, rollout wait and `/health` check)
+- Terraform config (`infra/minikube/`) that creates a separate namespace, Deployment and Service on minikube, with the image tag passed in as a variable
 - CI workflow that runs the tests on push and pull request
 - GitHub Actions workflow that runs the reviewer on pull requests and posts the result as a comment
 - GitHub Actions workflow that builds the Docker image and publishes it to GitHub Container Registry on every push to `main` (linux/amd64 only)
@@ -73,6 +73,22 @@ Or deploy with one command after the cluster and secret are set up:
 ```
 The script checks that Docker, kubectl and minikube are available, that minikube is running and that the `gemini-api` secret exists. It then builds an image tagged with the current commit SHA, loads it into minikube, applies `k8s/`, points the Deployment at the new image, waits for the rollout and checks `/health`. Tagging each build with the commit SHA makes sure the cluster runs the new code instead of a cached `:local` image.
 
+### Deploy with Terraform (minikube)
+`infra/minikube/` defines the same app in Terraform, in its own namespace (`pr-review-bot-tf`) so it does not clash with the resources that `deploy.sh` manages in `default`.
+
+```bash
+# build the image and load it into minikube first (deploy.sh does this)
+./deploy.sh
+
+cd infra/minikube
+kubectl create namespace pr-review-bot-tf   # skip if Terraform already created it
+kubectl create secret generic gemini-api --from-env-file=../../.env -n pr-review-bot-tf
+terraform init
+terraform plan  -var="image_tag=$(git rev-parse --short HEAD)"
+terraform apply -var="image_tag=$(git rev-parse --short HEAD)"
+```
+Terraform only references the `gemini-api` secret by name, so the API keys never end up in Terraform state. It does not build images: the tag must already be loaded into minikube, otherwise the pod stays in `ImagePullBackOff`.
+
 ## Demo
 On a test pull request with a deliberate bug (`apply_discount` subtracted `percent / 100` instead of a percentage of the price), the bot flagged the wrong formula, the missing input validation and the missing tests.
 
@@ -85,6 +101,7 @@ The workflow is `.github/workflows/pr-review.yml`. It needs a `GEMINI_API_KEY` r
 - Deployment to a public cloud (planned: Google Cloud Run) and automatic deployment from GitHub Actions after merge
 - `deploy.sh` does not yet warn about uncommitted changes, so an image tag can point to a commit that differs from the code that was built
 - No automatic rollback when the `/health` check fails after a deploy
+- The Terraform config targets minikube only and keeps its state locally; there is no remote state or cloud infrastructure in Terraform yet
 
 ## Notes
 - The API key is read from the environment or a local `.env` file, which is not committed.

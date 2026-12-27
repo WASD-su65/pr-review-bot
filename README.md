@@ -109,3 +109,4 @@ The workflow is `.github/workflows/pr-review.yml`. It needs a `GEMINI_API_KEY` r
 - Tested on a handful of examples only. The output comes from a language model and can be inaccurate, so treat it as a hint for a human reviewer, not a verdict.
 - The free Gemini tier may use submitted content to improve Google products, so only use this on public or your own code.
 - Problems met during development are in `NOTES.md`.
+- Licensed under the MIT License. This is a personal learning project; issues and pull requests are welcome, but support is limited.

@@ -88,7 +88,11 @@ terraform init
 terraform plan  -var="image_tag=$(git rev-parse --short HEAD)"
 terraform apply -var="image_tag=$(git rev-parse --short HEAD)"
 ```
-Terraform only references the `gemini-api` secret by name, so the API keys never end up in Terraform state. It does not build images: the tag must already be loaded into minikube, otherwise the pod stays in `ImagePullBackOff`.
+Terraform only references the `gemini-api` secret by name, so the API keys never end up in Terraform state. It does not build images: the tag must already be loaded into minikube, otherwise the pod stays in `ImagePullBackOff`. After `apply`, `terraform output` shows the namespace, service name and image tag that were deployed. Use `-raw` to pass a value to another command:
+
+```bash
+kubectl get pods -n "$(terraform output -raw namespace)"
+```
 
 ## Demo
 On a test pull request with a deliberate bug (`apply_discount` subtracted `percent / 100` instead of a percentage of the price), the bot flagged the wrong formula, the missing input validation and the missing tests.

@@ -37,7 +37,7 @@ uvicorn app:app --port 8000
 curl http://localhost:8000/health
 ```
 
-`POST /review` requires an `X-API-Key` header that matches `REVIEW_API_KEY`. `/health` is open so probes can reach it. If `REVIEW_API_KEY` is not set on the server, `/review` returns 500 instead of running unprotected.
+`POST /review` requires an `X-API-Key` header that matches `REVIEW_API_KEY`. `/health` is open so probes can reach it. If `REVIEW_API_KEY` is not set on the server, `/review` returns 500 instead of running unprotected. If the Gemini API is too slow, `/review` returns 504; other model errors return 502.
 
 curl -X POST http://localhost:8000/review \
   -H "Content-Type: application/json" \
@@ -101,7 +101,6 @@ The workflow is `.github/workflows/pr-review.yml`. It needs a `GEMINI_API_KEY` r
 - A larger set of sample diffs to evaluate prompt changes
 - Deployment to a public cloud (planned: Google Cloud Run) and automatic deployment from GitHub Actions after merge
 - The Terraform config targets minikube only and keeps its state locally; there is no remote state or cloud infrastructure in Terraform yet
-- A slow Gemini API response raises a timeout error that `/review` does not handle yet, so it returns 500 instead of a clear 504
 
 ## Notes
 - The API key is read from the environment or a local `.env` file, which is not committed.

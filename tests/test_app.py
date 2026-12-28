@@ -4,6 +4,8 @@ from fastapi.testclient import TestClient
 import app as app_module
 from reviewer import ReviewError
 
+import httpx2
+
 TEST_KEY = "test-key"
 AUTH = {"X-API-Key": TEST_KEY}
 
@@ -65,3 +67,11 @@ def test_review_fails_closed_when_server_key_missing(monkeypatch):
 def test_health_does_not_need_key():
     response = client.get("/health")
     assert response.status_code == 200
+
+def test_review_returns_504_on_model_timeout(monkeypatch):
+    def slow(diff):
+        raise httpx2.ReadTimeout("timed out")
+
+    monkeypatch.setattr(app_module, "summarize_diff", slow)
+    response = client.post("/review", json={"diff": "some diff"}, headers=AUTH)
+    assert response.status_code == 504

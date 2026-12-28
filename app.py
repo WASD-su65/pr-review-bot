@@ -1,5 +1,6 @@
 import os
 import secrets
+import httpx2
 from fastapi import Depends, FastAPI, Header, HTTPException
 from google.genai import errors as genai_errors
 from pydantic import BaseModel
@@ -41,3 +42,5 @@ def review(request: ReviewRequest):
         raise HTTPException(status_code=502, detail=str(e))
     except genai_errors.APIError as e:
         raise HTTPException(status_code=502, detail=f"model API error: {e}")
+    except httpx2.TimeoutException:
+        raise HTTPException(status_code=504, detail="model API timed out")

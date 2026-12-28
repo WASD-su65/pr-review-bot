@@ -12,6 +12,13 @@ for tool in docker kubectl minikube; do
   command -v "$tool" >/dev/null || { echo "Missing: $tool"; exit 1; }
 done
 
+echo "==> Checking for uncommitted changes"
+if [ -n "$(git status --porcelain)" ]; then
+  echo "Warning: you have uncommitted changes. The image tag $TAG will not match the code being built."
+  read -r -p "Continue anyway? [y/N] " answer
+  [ "$answer" = "y" ] || exit 1
+fi
+
 echo "==> Checking minikube"
 minikube status >/dev/null || { echo "minikube is not running. Run: minikube start"; exit 1; }
 

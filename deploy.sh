@@ -47,13 +47,22 @@ echo "==> Updating image"
 kubectl set image deployment/"$DEPLOYMENT" "$CONTAINER"="$IMAGE:$TAG"
 
 echo "==> Waiting for rollout"
-kubectl rollout status deployment/"$DEPLOYMENT" --timeout=120s
+if ! kubectl rollout status deployment/"$DEPLOYMENT" --timeout=120s; then
+  echo "Rollout failed. Rolling back..."
+  kubectl rollout undo deployment/"$DEPLOYMENT"
+  exit 1
+fi
 
 echo "==> Checking /health"
 kubectl port-forward deployment/"$DEPLOYMENT" 8080:8000 >/dev/null 2>&1 &
 PF_PID=$!
 sleep 3
-curl -fsS http://localhost:8080/health
+if ! curl -fsS http://localhost:8080/health; then
+  echo "Health check failed. Rolling back..."
+  kubectl rollout undo deployment/"$DEPLOYMENT"
+  kubectl rollout status deployment/"$DEPLOYMENT" --timeout=120s
+  exit 1
+fi
 
 echo
 echo "Deployed $IMAGE:$TAG"

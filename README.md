@@ -16,6 +16,7 @@ Status: work in progress.
 - `deploy.sh`: one-command deploy to minikube (image tagged with the commit SHA, rollout wait and `/health` check)
 - Terraform config (`infra/minikube/`) that creates a separate namespace, Deployment and Service on minikube, with the image tag passed in as a variable
 - CI workflow that runs the tests on push and pull request
+- Security scan workflow: `pip-audit` checks the Python dependencies and Trivy scans the Docker image (critical and high severity) on every push, pull request and weekly; the first scan found 15 known vulnerabilities, fixed by updating the dependencies
 - GitHub Actions workflow that runs the reviewer on pull requests and posts the result as a comment
 - GitHub Actions workflow that builds the Docker image and publishes it to GitHub Container Registry on every push to `main` (linux/amd64 only)
 
@@ -100,6 +101,7 @@ The workflow is `.github/workflows/pr-review.yml`. It needs a `GEMINI_API_KEY` r
 - A larger set of sample diffs to evaluate prompt changes
 - Deployment to a public cloud (planned: Google Cloud Run) and automatic deployment from GitHub Actions after merge
 - The Terraform config targets minikube only and keeps its state locally; there is no remote state or cloud infrastructure in Terraform yet
+- A slow Gemini API response raises a timeout error that `/review` does not handle yet, so it returns 500 instead of a clear 504
 
 ## Notes
 - The API key is read from the environment or a local `.env` file, which is not committed.

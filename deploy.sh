@@ -1,6 +1,15 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+PF_PID=""
+
+cleanup() {
+  if [ -n "$PF_PID" ]; then
+    kill "$PF_PID" 2>/dev/null || true
+  fi
+}
+trap cleanup EXIT
+
 IMAGE="pr-review-bot"
 DEPLOYMENT="pr-review-bot"
 CONTAINER="pr-review-bot"
@@ -45,7 +54,6 @@ kubectl port-forward deployment/"$DEPLOYMENT" 8080:8000 >/dev/null 2>&1 &
 PF_PID=$!
 sleep 3
 curl -fsS http://localhost:8080/health
-kill "$PF_PID"
 
 echo
 echo "Deployed $IMAGE:$TAG"

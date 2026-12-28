@@ -71,7 +71,7 @@ Or deploy with one command after the cluster and secret are set up:
 ```bash
 ./deploy.sh
 ```
-The script checks that Docker, kubectl and minikube are available, that minikube is running and that the `gemini-api` secret exists. It then builds an image tagged with the current commit SHA, loads it into minikube, applies `k8s/`, points the Deployment at the new image, waits for the rollout and checks `/health`. Tagging each build with the commit SHA makes sure the cluster runs the new code instead of a cached `:local` image.
+The script checks that Docker, kubectl and minikube are available, that minikube is running and that the `gemini-api` secret exists. It then builds an image tagged with the current commit SHA, loads it into minikube, applies `k8s/`, points the Deployment at the new image, waits for the rollout and checks `/health`. Tagging each build with the commit SHA makes sure the cluster runs the new code instead of a cached `:local` image. It warns and asks before deploying when there are uncommitted changes, and it always stops the temporary port-forward on exit, even if the health check fails.
 
 ### Deploy with Terraform (minikube)
 `infra/minikube/` defines the same app in Terraform, in its own namespace (`pr-review-bot-tf`) so it does not clash with the resources that `deploy.sh` manages in `default`.
@@ -99,7 +99,6 @@ The workflow is `.github/workflows/pr-review.yml`. It needs a `GEMINI_API_KEY` r
 ## Not done yet
 - A larger set of sample diffs to evaluate prompt changes
 - Deployment to a public cloud (planned: Google Cloud Run) and automatic deployment from GitHub Actions after merge
-- `deploy.sh` does not yet warn about uncommitted changes, so an image tag can point to a commit that differs from the code that was built
 - No automatic rollback when the `/health` check fails after a deploy
 - The Terraform config targets minikube only and keeps its state locally; there is no remote state or cloud infrastructure in Terraform yet
 

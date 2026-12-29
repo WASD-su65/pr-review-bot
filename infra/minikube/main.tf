@@ -48,6 +48,14 @@ resource "kubernetes_deployment" "app" {
       }
 
       spec {
+        security_context {
+          run_as_non_root = true
+          run_as_user     = 10001
+          seccomp_profile {
+            type = "RuntimeDefault"
+          }
+        }
+
         container {
           name              = "pr-review-bot"
           image             = "${var.image}:${var.image_tag}"
@@ -99,6 +107,24 @@ resource "kubernetes_deployment" "app" {
             requests = { cpu = "50m", memory = "128Mi" }
             limits   = { memory = "256Mi" }
           }
+
+          security_context {
+            allow_privilege_escalation = false
+            read_only_root_filesystem  = true
+            capabilities {
+              drop = ["ALL"]
+            }
+          }
+
+          volume_mount {
+            name       = "tmp"
+            mount_path = "/tmp"
+          }
+        }
+
+        volume {
+          name = "tmp"
+          empty_dir {}
         }
       }
     }

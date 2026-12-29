@@ -16,7 +16,8 @@ Status: work in progress.
 - `deploy.sh`: one-command deploy to minikube (image tagged with the commit SHA, rollout wait and `/health` check)
 - Terraform config (`infra/minikube/`) that creates a separate namespace, Deployment and Service on minikube, with the image tag passed in as a variable
 - CI workflow that runs the tests on push and pull request
-- Security scan workflow: `pip-audit` checks the Python dependencies and Trivy scans the Docker image (critical and high severity) on every push, pull request and weekly; the first scan found 15 known vulnerabilities, fixed by updating the dependencies
+- Security scan workflow: `pip-audit` checks the Python dependencies and Trivy scans the Docker image (critical and high severity) on every push, pull request and weekly; the first scan found 15 known vulnerabilities, fixed by updating the dependencies. A third job runs `trivy config` on the Dockerfile, the Kubernetes manifests and the Terraform code, and fails on HIGH or CRITICAL misconfigurations.
+- Hardened container: the image runs as a non-root user (UID 10001). The Deployment (YAML and Terraform) sets `runAsNonRoot`, a read-only root filesystem, no privilege escalation, all Linux capabilities dropped and the `RuntimeDefault` seccomp profile; only `/tmp` is writable (an `emptyDir`).
 - GitHub Actions workflow that runs the reviewer on pull requests and posts the result as a comment
 - GitHub Actions workflow that builds the Docker image and publishes it to GitHub Container Registry on every push to `main` (linux/amd64 only)
 
@@ -93,6 +94,8 @@ Terraform only references the `gemini-api` secret by name, so the API keys never
 ```bash
 kubectl get pods -n "$(terraform output -raw namespace)"
 ```
+
+A separate workflow runs `terraform fmt -check` and `terraform validate` whenever files under `infra/` change.
 
 ## Demo
 On a test pull request with a deliberate bug (`apply_discount` subtracted `percent / 100` instead of a percentage of the price), the bot flagged the wrong formula, the missing input validation and the missing tests.

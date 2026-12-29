@@ -20,6 +20,7 @@ Status: work in progress.
 - Hardened container: the image runs as a non-root user (UID 10001). The Deployment (YAML and Terraform) sets `runAsNonRoot`, a read-only root filesystem, no privilege escalation, all Linux capabilities dropped and the `RuntimeDefault` seccomp profile; only `/tmp` is writable (an `emptyDir`).
 - GitHub Actions workflow that runs the reviewer on pull requests and posts the result as a comment
 - GitHub Actions workflow that builds the Docker image and publishes it to GitHub Container Registry on every push to `main` (linux/amd64 only)
+- `/metrics` endpoint with review outcomes and model latency, scraped by Prometheus and shown on a Grafana dashboard (minikube)
 
 ## Run it
 ```bash
@@ -40,10 +41,12 @@ curl http://localhost:8000/health
 
 `POST /review` requires an `X-API-Key` header that matches `REVIEW_API_KEY`. `/health` is open so probes can reach it. If `REVIEW_API_KEY` is not set on the server, `/review` returns 500 instead of running unprotected. If the Gemini API is too slow, `/review` returns 504; other model errors return 502.
 
+```bash
 curl -X POST http://localhost:8000/review \
   -H "Content-Type: application/json" \
   -H "X-API-Key: $REVIEW_API_KEY" \
   -d '{"diff": "..."}'
+```
 
 Run with Docker:
 ```bash
@@ -97,6 +100,23 @@ kubectl get pods -n "$(terraform output -raw namespace)"
 
 A separate workflow runs `terraform fmt -check` and `terraform validate` whenever files under `infra/` change.
 
+### Monitoring (Prometheus and Grafana)
+`GET /metrics` exposes two metrics in the Prometheus format:
+- `reviews_total{outcome}`: review requests by result (`ok`, `invalid_output`, `model_error`, `timeout`)
+- `model_request_seconds`: a histogram of the time spent waiting for the Gemini API
+
+`k8s/monitoring/` runs Prometheus (scrapes the app every 15 seconds) and Grafana on minikube:
+
+```bash
+kubectl apply -f k8s/monitoring/
+kubectl port-forward svc/grafana 3000:3000
+```
+Grafana loads Prometheus as its data source on start-up. Import `k8s/monitoring/dashboards/pr-review-bot.json` (Dashboards → New → Import) to get three panels: reviews by outcome, average model latency and error rate.
+
+![Grafana dashboard](docs/grafana-dashboard.png)
+
+Both run as non-root with read-only root filesystems, like the app. Their data lives in `emptyDir` volumes, so metrics and dashboards are lost when the pods restart, and Grafana keeps the default admin login, so this setup is for local use only.
+
 ## Demo
 On a test pull request with a deliberate bug (`apply_discount` subtracted `percent / 100` instead of a percentage of the price), the bot flagged the wrong formula, the missing input validation and the missing tests.
 
@@ -108,6 +128,7 @@ The workflow is `.github/workflows/pr-review.yml`. It needs a `GEMINI_API_KEY` r
 - A larger set of sample diffs to evaluate prompt changes
 - Deployment to a public cloud (planned: Google Cloud Run) and automatic deployment from GitHub Actions after merge
 - The Terraform config targets minikube only and keeps its state locally; there is no remote state or cloud infrastructure in Terraform yet
+- Monitoring has no alert rules and no persistent storage; `/metrics` is not protected by the API key
 
 ## Notes
 - The API key is read from the environment or a local `.env` file, which is not committed.

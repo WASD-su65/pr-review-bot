@@ -21,6 +21,7 @@ Status: work in progress.
 - GitHub Actions workflow that runs the reviewer on pull requests and posts the result as a comment
 - GitHub Actions workflow that builds the Docker image and publishes it to GitHub Container Registry on every push to `main` (linux/amd64 only)
 - `/metrics` endpoint with review outcomes and model latency, scraped by Prometheus and shown on a Grafana dashboard (minikube)
+- Go command-line client (`cmd/review-cli`) with `httptest`-based tests; CI checks `gofmt`, `go vet` and `go test`
 
 ## Run it
 ```bash
@@ -47,6 +48,17 @@ curl -X POST http://localhost:8000/review \
   -H "X-API-Key: $REVIEW_API_KEY" \
   -d '{"diff": "..."}'
 ```
+
+### Command-line client (Go)
+`cmd/review-cli` is a small Go client for `POST /review`. It reads a diff from a file or from stdin, sends it with the API key from `REVIEW_API_KEY`, and prints the summary and notes. It exits with status 1 on any error (missing key, 401, 504, timeout), so it can be used in scripts.
+
+```bash
+go build -o review-cli ./cmd/review-cli
+export REVIEW_API_KEY=...            # same key as the server
+git diff | ./review-cli --url http://localhost:8000
+./review-cli --file samples/diff1.diff --url http://localhost:8000
+```
+The tests use `httptest` to fake the server, so they do not call the Gemini API: `go test ./...`
 
 Run with Docker:
 ```bash

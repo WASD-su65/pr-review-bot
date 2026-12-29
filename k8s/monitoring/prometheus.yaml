@@ -6,11 +6,39 @@ data:
   prometheus.yml: |
     global:
       scrape_interval: 15s
+      evaluation_interval: 15s
+    rule_files:
+      - /etc/prometheus/alerts.yml
     scrape_configs:
       - job_name: pr-review-bot
         metrics_path: /metrics
         static_configs:
           - targets: ["pr-review-bot:80"]
+  alerts.yml: |
+    groups:
+      - name: pr-review-bot
+        rules:
+          - alert: ReviewBotDown
+            expr: up{job="pr-review-bot"} == 0
+            for: 1m
+            labels:
+              severity: critical
+            annotations:
+              summary: Prometheus cannot scrape pr-review-bot
+          - alert: HighReviewErrorRate
+            expr: sum(rate(reviews_total{outcome!="ok"}[5m])) / sum(rate(reviews_total[5m])) > 0.2
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: More than 20% of reviews failed in the last 5 minutes
+          - alert: SlowModelResponses
+            expr: rate(model_request_seconds_sum[5m]) / rate(model_request_seconds_count[5m]) > 10
+            for: 5m
+            labels:
+              severity: warning
+            annotations:
+              summary: Gemini takes more than 10 seconds on average
 ---
 apiVersion: apps/v1
 kind: Deployment

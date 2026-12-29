@@ -18,16 +18,6 @@ resource "kubernetes_namespace" "app" {
   }
 }
 
-variable "image" {
-  type    = string
-  default = "pr-review-bot"
-}
-
-variable "image_tag" {
-  type        = string
-  description = "Image tag to deploy, e.g. the git commit SHA"
-}
-
 resource "kubernetes_deployment" "app" {
   metadata {
     name      = "pr-review-bot"

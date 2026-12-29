@@ -6,6 +6,8 @@ from reviewer import ReviewError
 
 import httpx2
 
+from prometheus_client import REGISTRY
+
 TEST_KEY = "test-key"
 AUTH = {"X-API-Key": TEST_KEY}
 
@@ -75,3 +77,29 @@ def test_review_returns_504_on_model_timeout(monkeypatch):
     monkeypatch.setattr(app_module, "summarize_diff", slow)
     response = client.post("/review", json={"diff": "some diff"}, headers=AUTH)
     assert response.status_code == 504
+    
+def count(outcome):
+    return REGISTRY.get_sample_value("reviews_total", {"outcome": outcome}) or 0
+
+
+def test_metrics_endpoint_is_open():
+    response = client.get("/metrics")
+    assert response.status_code == 200
+    assert "model_request_seconds" in response.text
+
+
+def test_successful_review_is_counted(monkeypatch):
+    monkeypatch.setattr(app_module, "summarize_diff", lambda diff: {"summary": "s", "notes": ["n"]})
+    before = count("ok")
+    client.post("/review", json={"diff": "some diff"}, headers=AUTH)
+    assert count("ok") == before + 1
+
+
+def test_timeout_is_counted(monkeypatch):
+    def slow(diff):
+        raise httpx2.ReadTimeout("timed out")
+
+    monkeypatch.setattr(app_module, "summarize_diff", slow)
+    before = count("timeout")
+    client.post("/review", json={"diff": "some diff"}, headers=AUTH)
+    assert count("timeout") == before + 1

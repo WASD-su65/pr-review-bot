@@ -20,7 +20,7 @@ Status: work in progress.
 - Hardened container: the image runs as a non-root user (UID 10001). The Deployment (YAML and Terraform) sets `runAsNonRoot`, a read-only root filesystem, no privilege escalation, all Linux capabilities dropped and the `RuntimeDefault` seccomp profile; only `/tmp` is writable (an `emptyDir`).
 - GitHub Actions workflow that runs the reviewer on pull requests and posts the result as a comment
 - GitHub Actions workflow that builds the Docker image and publishes it to GitHub Container Registry on every push to `main` (linux/amd64 only)
-- `/metrics` endpoint with review outcomes and model latency, scraped by Prometheus and shown on a Grafana dashboard (minikube)
+- `/metrics` endpoint with review outcomes and model latency, scraped by Prometheus, with three alert rules and a Grafana dashboard provisioned from JSON (minikube)
 - Go command-line client (`cmd/review-cli`) with `httptest`-based tests; CI checks `gofmt`, `go vet` and `go test`
 
 ## Run it
@@ -120,14 +120,18 @@ A separate workflow runs `terraform fmt -check` and `terraform validate` wheneve
 `k8s/monitoring/` runs Prometheus (scrapes the app every 15 seconds) and Grafana on minikube:
 
 ```bash
-kubectl apply -f k8s/monitoring/
+kubectl apply -k k8s/monitoring/
 kubectl port-forward svc/grafana 3000:3000
 ```
-Grafana loads Prometheus as its data source on start-up. Import `k8s/monitoring/dashboards/pr-review-bot.json` (Dashboards → New → Import) to get three panels: reviews by outcome, average model latency and error rate.
+Grafana loads Prometheus as its data source and the dashboard in `k8s/monitoring/dashboards/pr-review-bot.json` on start-up, so no manual import is needed. Kustomize builds the dashboard ConfigMap from the JSON file and adds a content hash to its name, so editing the JSON restarts Grafana with the new version.
+
+Prometheus also evaluates three alert rules: `ReviewBotDown` (the app cannot be scraped for 1 minute), `HighReviewErrorRate` (more than 20% of reviews failed over 5 minutes) and `SlowModelResponses` (average model latency above 10 seconds). Alerts show on the Prometheus Alerts page; there is no Alertmanager, so nothing is sent out yet.
 
 ![Grafana dashboard](docs/grafana-dashboard.png)
 
-Both run as non-root with read-only root filesystems, like the app. Their data lives in `emptyDir` volumes, so metrics and dashboards are lost when the pods restart, and Grafana keeps the default admin login, so this setup is for local use only.
+![ReviewBotDown alert firing](docs/prometheus-alert-firing.png)
+
+Both run as non-root with read-only root filesystems, like the app. Prometheus keeps its data in an `emptyDir` volume, so metrics are lost when the pod restarts (the dashboard is reloaded from the JSON file). Grafana keeps the default admin login, so this setup is for local use only.
 
 ## Demo
 On a test pull request with a deliberate bug (`apply_discount` subtracted `percent / 100` instead of a percentage of the price), the bot flagged the wrong formula, the missing input validation and the missing tests.
@@ -140,7 +144,7 @@ The workflow is `.github/workflows/pr-review.yml`. It needs a `GEMINI_API_KEY` r
 - A larger set of sample diffs to evaluate prompt changes
 - Deployment to a public cloud (planned: Google Cloud Run) and automatic deployment from GitHub Actions after merge
 - The Terraform config targets minikube only and keeps its state locally; there is no remote state or cloud infrastructure in Terraform yet
-- Monitoring has no alert rules and no persistent storage; `/metrics` is not protected by the API key
+- Monitoring keeps no data across restarts, has no Alertmanager to send notifications, and `/metrics` is not protected by the API key
 
 ## Notes
 - The API key is read from the environment or a local `.env` file, which is not committed.
